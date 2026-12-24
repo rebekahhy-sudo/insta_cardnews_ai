@@ -22,7 +22,7 @@ body{width:1080px;height:1350px;background:#faf5ea;color:#2b2622;font-family:"Ap
 .label{font-size:32px;font-weight:700;color:#a4553c;margin-bottom:18px}
 h1{font-size:68px;line-height:1.28;font-weight:800;letter-spacing:-2px;margin-bottom:24px}
 p{font-size:38px;line-height:1.6}
-footer{position:absolute;left:80px;right:80px;bottom:36px;display:flex;justify-content:space-between;font-size:24px;color:#75695c}
+footer{position:absolute;left:80px;right:80px;bottom:36px;font-size:24px;color:#75695c}
 """
 
 
@@ -68,19 +68,18 @@ def fetch(folder, pid):
         with urlopen(p["urls"]["raw"] + "&w=1080&h=770&fit=crop&fm=jpg&q=90", timeout=60) as r:
             img.write_bytes(r.read())
         credit.write_text(p["user"]["name"], encoding="utf-8")
-    return img, credit.read_text(encoding="utf-8")
+    return img
 
 
 def build(folder, cards):
     def card(i, c):
-        style = credit = ""
+        style = ""
         if c["photo"]:
-            img, name = fetch(folder, c["photo"])
-            style, credit = f"background-image:url('{img.as_uri()}')", f"Photo by {name} on Unsplash"
+            style = f"background-image:url('{fetch(folder, c['photo']).as_uri()}')"
         t = {k: html.escape(c[k]).replace("\n", "<br>") for k in ("label", "title", "body")}
         shoot(f"""<style>{CSS}</style><div class="photo" style="{style}"></div>
 <div class="text"><div class="label">{t['label']}</div><h1>{t['title']}</h1><p>{t['body']}</p></div>
-<footer><span>BEKAHNOTE  {i}/{len(cards)}</span><span>{html.escape(credit)}</span></footer>""",
+<footer><span>BEKAHNOTE  {i}/{len(cards)}</span></footer>""",
               folder / f"card-{i}.png", 1080, 1350)
         print(f"{folder.name}/card-{i}.png 생성")
 

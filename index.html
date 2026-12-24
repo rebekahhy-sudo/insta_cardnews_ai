@@ -108,7 +108,6 @@ function draw(c) {
     return y;
   };
   ctx.textBaseline = "top";
-  ctx.textAlign = "left";
   // 글이 길면 아래 이름 줄과 겹치지 않을 때까지 글자를 줄인다
   let scale = 1, end;
   do {
@@ -122,8 +121,6 @@ function draw(c) {
   if (c.img) ctx.drawImage(c.img, 0, 0, 1080, 770);
   ctx.font = `400 24px ${FONT}`; ctx.fillStyle = "#75695c";
   ctx.fillText(`BEKAHNOTE  ${c.no}/5`, 80, 1290);
-  const p = c.photo;
-  if (p) { ctx.textAlign = "right"; ctx.fillText(`Photo by ${p.name} on Unsplash`, 1000, 1290, 600); }
   $("canvas", c.el).setAttribute("aria-label", `${c.no}번 카드: ${c.title}. ${c.body}`);
 }
 
