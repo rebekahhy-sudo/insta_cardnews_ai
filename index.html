@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>베카노트 카드뉴스 만들기</title>
+<meta name="description" content="키워드 3개로 인스타그램 카드뉴스 5장을 만들어요.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf5ea;color:#2b2622;font-family:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;line-height:1.6;word-break:keep-all}
+main{max-width:1120px;margin:0 auto;padding:56px 24px 80px}
+.brand{font-weight:700;color:#a4553c;margin:0 0 12px}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.25;letter-spacing:-1.5px;margin:0 0 16px}
+.lead{font-size:18px;color:#5f554a;margin:0 0 36px}
+form{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:14px;align-items:end}
+label{display:block;font-size:14px;font-weight:700}
+input,textarea{display:block;width:100%;margin-top:6px;padding:12px 14px;font:inherit;font-size:16px;font-weight:400;color:inherit;background:#fff;border:1px solid #a99c8a;border-radius:10px}
+textarea{resize:vertical}
+button{font:inherit;font-weight:700;padding:12px 20px;border-radius:10px;border:1px solid #a4553c;background:#fff;color:#a4553c;cursor:pointer}
+button.main{background:#a4553c;color:#fff}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid #2b2622;outline-offset:2px}
+#status{min-height:28px;margin:18px 0;font-weight:700}
+#result{border-top:1px solid #ddd3c2;padding-top:32px}
+.bar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-bottom:28px}
+.bar p{margin:0;color:#5f554a}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:40px 28px}
+.card canvas{width:100%;display:block;border-radius:6px;box-shadow:0 2px 14px #2b262226}
+.card label{margin-top:12px}
+.row{display:flex;gap:8px;margin-top:12px}
+.row button{flex:1;padding:10px}
+.credit{font-size:13px;color:#75695c;margin:8px 0 0}
+a{color:#a4553c}
+@media(max-width:760px){form{grid-template-columns:1fr}main{padding-top:36px}}
+</style>
+</head>
+<body>
+<main>
+  <p class="brand">BEKAHNOTE</p>
+  <h1>키워드 3개로<br>카드뉴스 5장을 만들어요</h1>
+  <p class="lead">어울리는 사진을 찾아 카드에 담아 드려요. 글과 사진은 바로 고칠 수 있어요.</p>
+  <form id="form">
+    <label>키워드 1<input name="k" required maxlength="12" placeholder="예: 육아"></label>
+    <label>키워드 2<input name="k" required maxlength="12" placeholder="예: 시간관리"></label>
+    <label>키워드 3<input name="k" required maxlength="12" placeholder="예: 기도"></label>
+    <button class="main">카드뉴스 만들기</button>
+  </form>
+  <p id="status" role="status"></p>
+  <section id="result" hidden>
+    <div class="bar"><p>글은 기본 문구예요. 내 이야기로 고쳐 쓰면 더 좋아요.</p><button class="main" id="all" type="button">5장 모두 저장</button></div>
+    <div id="cards"></div>
+  </section>
+</main>
+<template id="tpl"><article class="card">
+  <canvas width="1080" height="1350" role="img"></canvas>
+  <p class="credit"></p>
+  <div class="row"><button type="button" class="next">다른 사진</button><button type="button" class="save">이 카드 저장</button></div>
+  <label>사진 검색어 (Enter로 검색)<input class="query" maxlength="40"></label>
+  <label>작은 제목<input class="label" maxlength="24"></label>
+  <label>큰 제목<textarea class="title" rows="2" maxlength="40"></textarea></label>
+  <label>본문<textarea class="body" rows="3" maxlength="110"></textarea></label>
+</article></template>
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const FONT = '"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
+const status = (t) => { $("#status").textContent = t; };
+let cards = [];
+
+// 지어낸 경험담이 되지 않게, 어떤 키워드에도 맞는 담담한 문구만 쓴다
+const copy = (k) => [
+  { label: "베카노트의 기록", title: "요즘 마음에 남은\n세 가지 이야기", body: k.join(" · "), query: k[0], pick: 1 },
+  { label: "이야기 1", title: k[0], body: "잘하고 싶은 마음이 앞설 때가 있어요.\n그런데 매일 완벽할 수는 없더라고요.\n그래서 오늘 할 수 있는 만큼만 해요.", query: k[0], pick: 0 },
+  { label: "이야기 2", title: k[1], body: "한 번에 다 하려면 금방 지치더라고요.\n그래서 작게 나눠서 시작해요.\n조금씩 해도 하루하루 쌓이더라고요.", query: k[1], pick: 0 },
+  { label: "이야기 3", title: k[2], body: "남과 비교하면 마음이 작아지기도 해요.\n그럴 땐 못 한 것 대신 한 것을 세어 봐요.\n생각보다 많이 해내고 있더라고요.", query: k[2], pick: 0 },
+  { label: "오늘도 애쓰신 분들께", title: "할 수 있는 만큼도\n충분하더라고요", body: "애쓰신 하루가 헛되지 않기를\n함께 기도할게요.", query: k[2], pick: 1 },
+];
+
+async function search(q) {
+  const r = await fetch("/api/photos?q=" + encodeURIComponent(q));
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || "사진을 가져오지 못했어요. 잠시 뒤에 다시 해 주세요.");
+  return data;
+}
+
+function wrap(ctx, text, width) {
+  const out = [];
+  for (const line of text.split("\n")) {
+    let cur = "";
+    for (const ch of line) {
+      if (cur && ctx.measureText(cur + ch).width > width) {
+        const cut = cur.lastIndexOf(" ");
+        out.push(cut > 0 ? cur.slice(0, cut) : cur);
+        cur = cut > 0 ? cur.slice(cut + 1) : "";
+      }
+      cur += ch;
+    }
+    out.push(cur);
+  }
+  return out;
+}
+
+function draw(c) {
+  const ctx = $("canvas", c.el).getContext("2d");
+  const put = (text, y, size, weight, color, gap) => {
+    ctx.font = `${weight} ${size}px ${FONT}`;
+    ctx.fillStyle = color;
+    for (const line of wrap(ctx, text, 920)) { ctx.fillText(line, 80, y); y += gap; }
+    return y;
+  };
+  ctx.textBaseline = "top";
+  ctx.textAlign = "left";
+  // 글이 길면 아래 이름 줄과 겹치지 않을 때까지 글자를 줄인다
+  let scale = 1, end;
+  do {
+    ctx.fillStyle = "#faf5ea"; ctx.fillRect(0, 0, 1080, 1350);
+    let y = put(c.label, 822, 32, 700, "#a4553c", 54);
+    y = put(c.title, y, 68 * scale, 800, "#2b2622", 87 * scale) + 20;
+    end = put(c.body, y, 38 * scale, 400, "#2b2622", 58 * scale);
+    scale -= 0.05;
+  } while (end > 1275 && scale > 0.35);
+  ctx.fillStyle = "#ddd3c2"; ctx.fillRect(0, 0, 1080, 770);
+  if (c.img) ctx.drawImage(c.img, 0, 0, 1080, 770);
+  ctx.font = `400 24px ${FONT}`; ctx.fillStyle = "#75695c";
+  ctx.fillText(`BEKAHNOTE  ${c.no}/5`, 80, 1290);
+  const p = c.photo;
+  if (p) { ctx.textAlign = "right"; ctx.fillText(`Photo by ${p.name} on Unsplash`, 1000, 1290, 600); }
+  $("canvas", c.el).setAttribute("aria-label", `${c.no}번 카드: ${c.title}. ${c.body}`);
+}
+
+async function show(c) {
+  const p = c.photos[c.pick % c.photos.length] || null;
+  const turn = c.turn = (c.turn || 0) + 1;
+  let img = null;
+  if (p) {
+    img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = p.url + "&w=1080&h=770&fit=crop&fm=jpg&q=85";
+    await img.decode();
+  }
+  if (turn !== c.turn) return; // 그사이 다른 사진을 골랐으면 버린다
+  c.photo = p; c.img = img;
+  const credit = $(".credit", c.el);
+  credit.textContent = p ? "사진: " : "맞는 사진이 없어요. 검색어를 바꿔 보세요.";
+  if (p) {
+    const a = document.createElement("a");
+    a.href = p.link + "?utm_source=bekahnote_cardnews&utm_medium=referral";
+    a.target = "_blank"; a.rel = "noopener"; a.textContent = p.name;
+    const u = a.cloneNode();
+    u.href = "https://unsplash.com/?utm_source=bekahnote_cardnews&utm_medium=referral"; u.textContent = "Unsplash";
+    credit.append(a, " / ", u);
+  }
+  draw(c);
+}
+
+const toFile = (c) => new Promise((ok, no) => $("canvas", c.el).toBlob(
+  (b) => b ? ok(new File([b], `card-${c.no}.png`, { type: "image/png" })) : no(new Error("저장하지 못했어요."))));
+
+async function save(list) {
+  const files = await Promise.all(list.map(toFile));
+  // 휴대폰에서는 공유 창으로 사진 앱이나 인스타에 바로 보낸다
+  if (matchMedia("(pointer:coarse)").matches && navigator.canShare?.({ files })) {
+    try { await navigator.share({ files }); } catch (e) { if (e.name === "AbortError") return; throw e; }
+  } else {
+    for (const f of files) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      await new Promise((r) => setTimeout(r, 300)); // 연속 다운로드가 막히지 않게
+    }
+  }
+  for (const id of new Set(list.map((c) => c.photo?.id).filter(Boolean))) fetch("/api/photos?used=" + id).catch(() => {});
+}
+
+const guard = async (btn, work) => {
+  btn.disabled = true;
+  try { await work(); } catch (e) { status(e.message || "문제가 생겼어요. 다시 해 주세요."); }
+  btn.disabled = false;
+};
+
+function mount(c, i) {
+  c.no = i + 1;
+  c.el = $("#tpl").content.cloneNode(true).firstElementChild;
+  for (const f of ["label", "title", "body"]) {
+    const el = $("." + f, c.el);
+    el.value = c[f];
+    el.oninput = () => { c[f] = el.value; draw(c); };
+  }
+  const q = $(".query", c.el), next = $(".next", c.el);
+  q.value = c.query;
+  next.onclick = () => guard(next, () => { c.pick++; return show(c); });
+  q.onkeydown = (e) => {
+    if (e.key !== "Enter" || e.isComposing || !q.value.trim()) return;
+    guard(q, async () => { c.photos = await search(q.value.trim()); c.pick = 0; await show(c); status(""); });
+  };
+  $(".save", c.el).onclick = (e) => guard(e.target, () => save([c]));
+  $("#cards").append(c.el);
+  draw(c);
+}
+
+$("#all").onclick = (e) => guard(e.target, () => save(cards));
+$("#form").onsubmit = (e) => {
+  e.preventDefault();
+  const k = new FormData(e.target).getAll("k").map((s) => s.trim());
+  if (k.some((s) => !s)) return status("키워드 3개를 모두 적어 주세요.");
+  guard($("#form button"), async () => {
+    status("어울리는 사진을 찾고 있어요…");
+    const found = await Promise.all(k.map(search));
+    const photos = Object.fromEntries(k.map((s, i) => [s, found[i]]));
+    cards = copy(k).map((c) => ({ ...c, photos: photos[c.query] }));
+    $("#cards").replaceChildren();
+    $("#result").hidden = false;
+    cards.forEach(mount);
+    await Promise.all(cards.map(show));
+    status("카드뉴스 5장이 완성됐어요.");
+    $("#result").scrollIntoView({ behavior: "smooth" });
+  });
+};
+</script>
+</body>
+</html>
